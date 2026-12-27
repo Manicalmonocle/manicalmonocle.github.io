@@ -48,6 +48,7 @@
 
   <title>Ports Ahoy!</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" as="image" href="icons/manical-logo.png">
 
   <!--
     The boot screen.
@@ -57,9 +58,10 @@
     palette below is lifted from lib/ui/theme.dart so the wait belongs to the
     game rather than to the toolchain.
 
-    Everything here is inline on purpose: no fonts, no images, no stylesheets
+    Everything here but the logo is inline on purpose: no fonts, no stylesheets
     to fetch. A boot screen that waits on a network request is worse than none,
-    and this has to work offline for an installed PWA.
+    and this has to work offline for an installed PWA. The logo is 22 KB, asked
+    for first, and the screen is whole without it.
   -->
   <style>
     :root {
@@ -115,17 +117,17 @@
 
     .boot-stack { position: relative; text-align: center; padding: 0 24px; }
 
-    /* Slot for the ManicalGaming logo. It removes itself if the file is not
-       there, so the screen is complete with or without it — drop the artwork
-       in at web/icons/manical-logo.png and it appears. */
+    /* The Manical Gaming logo, cut out by tool/make_logo.py. Its size is
+       given on the tag, so the title does not jump when it arrives; if it
+       never does it removes itself, and the line of text at the foot of the
+       screen says the same thing. */
     #boot-logo {
       display: block;
-      margin: 0 auto 22px;
-      width: auto;
-      max-width: min(38vw, 132px);
-      max-height: 132px;
-      image-rendering: auto;
+      margin: 0 auto 34px;
+      width: min(66vw, 280px);
+      height: auto;
     }
+    #boot-logo ~ .boot-by { display: none; }
 
     .boot-title {
       margin: 0;
@@ -173,7 +175,7 @@
     }
 
     .boot-by {
-      position: absolute;
+      position: fixed;
       left: 0;
       right: 0;
       bottom: calc(28px + env(safe-area-inset-bottom));
@@ -196,45 +198,34 @@
 <body>
   <div id="boot" role="status" aria-label="Loading Ports Ahoy">
     <div class="boot-stack">
-      <img id="boot-logo" src="icons/manical-logo.png" alt=""
-           onerror="this.remove()">
+      <img id="boot-logo" src="icons/manical-logo.png" alt="Manical Gaming"
+           width="1017" height="316" onerror="this.remove()">
       <h1 class="boot-title">Ports Ahoy!</h1>
       <div class="boot-rule"></div>
       <div class="boot-bar"><i></i></div>
+      <p class="boot-by">A game by <b>Manical Gaming</b></p>
     </div>
-    <p class="boot-by">A game by <b>ManicalGaming</b></p>
   </div>
 
   <script>
-    // Take the boot screen down once Flutter has actually put a view on the
-    // page. There is no "ready" event to hook, so watch for the element the
-    // engine mounts — the selector covers what current and older embeddings
-    // create, since being wrong here means the screen never leaves.
+    // Take the boot screen down once the game has drawn its first frame. NOT
+    // when Flutter puts its view on the page: that happens before the save and
+    // the pictures are loaded, and showed an empty canvas while they were.
     (function () {
       var boot = document.getElementById('boot');
       if (!boot) return;
-      var SEL = 'flutter-view, flt-glass-pane, flt-scene-host';
       var done = false;
 
       function dismiss() {
         if (done) return;
         done = true;
-        if (obs) obs.disconnect();
         boot.classList.add('gone');
         setTimeout(function () {
           if (boot.parentNode) boot.parentNode.removeChild(boot);
         }, 460);
       }
 
-      var obs = new MutationObserver(function () {
-        // A short grace period: the view is mounted a moment before it has
-        // anything painted in it, and fading on that instant shows a flash of
-        // empty canvas.
-        if (document.querySelector(SEL)) setTimeout(dismiss, 260);
-      });
-      obs.observe(document.documentElement, { childList: true, subtree: true });
-
-      if (document.querySelector(SEL)) dismiss();
+      window.addEventListener('flutter-first-frame', dismiss);
 
       // Last resort. If the engine fails to boot, a game that is merely broken
       // is better than one stuck behind a screen that never lifts.
@@ -250,7 +241,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js?v=1.15.0-52" async></script>
+  <script src="flutter_bootstrap.js?v=1.19.5-67" async></script>
 
   <script>
     // Keep an installed copy up to date on its own.
